@@ -1,5 +1,11 @@
 # Academic DeepResearch — Multi-Agent 学术深度研究系统
 
+> **TL;DR (EN)** — A multi-agent academic research assistant (Researcher → Critic ↔ Defender debate → Judge) over ArXiv + Semantic Scholar. The headline is a **negative result**: in a 150-run paired ablation (5 configs × 10 topics × 3 seeds, 149 valid), rewrite-based debate **significantly hurts** faithfulness (−0.18 to −0.20) and citation accuracy (−0.19 to −0.36, bootstrap 95% CI), with a dose effect (2 rounds worse than 1), replicated on a second model family (DeepSeek, 90 runs). Root cause: rewriting without new information. All numbers reproduce from raw JSON via `scripts/paired_test.py`.
+
+**核心结论（负结果）**：150 次配对 ablation 显示，在中等能力模型上 LLM 重写型红蓝辩论**不产生质量增益，并显著损伤忠实度与引用准确率**（Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，95% CI 显著，2 轮比 1 轮更差），换 DeepSeek 全栈独立复现方向一致。修正方向是给 Defender 真实检索预算（信息增量），而不是加辩论轮数。详见下文 [Ablation 结果与结论](#ablation-结果与结论负结果研究)。
+
+![各配置加权得分](benchmarks/figures/config_bar.png)
+
 基于红蓝对抗 Critic-Defender 机制的多 Agent 学术研究助手，专为 ArXiv + Semantic Scholar 双源检索与引用质量自动审查设计。
 
 ---
@@ -184,13 +190,12 @@ Demo 输出真实样本：[outputs/](outputs/) （已加入 .gitignore，本地�
 跑法：
 ```bash
 python -m scripts.run_ablation        # 跑全量 5×10×3
-python -m scripts.analyze_ablation    # 出 4 张图 + summary.md + 简历金句草稿
+python -m scripts.analyze_ablation    # 出 4 张图 + summary.md
 ```
 
 输出：
 - `benchmarks/results/ablation_<ts>.json` — 完整 150 条 records
 - `benchmarks/results/ablation_summary.md` — 对比表 + 关键 delta
-- `benchmarks/results/headlines.md` — 简历金句 3 版（保守 / 标准 / 激进）
 - `benchmarks/figures/` — radar / bar / box / cost 4 张图
 
 ---

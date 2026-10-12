@@ -1,5 +1,5 @@
 """
-项目 2 Ablation 分析脚本：从 ablation_*.json 出 4 张图 + markdown 表 + 简历金句草稿。
+项目 2 Ablation 分析脚本：从 ablation_*.json 出 4 张图 + markdown 汇总表。
 
 跑法：
     # 自动找最新 ablation_*.json
@@ -14,7 +14,6 @@
     benchmarks/figures/variance_box.png         3 seed 方差箱线图
     benchmarks/figures/elapsed_cost.png         每配置耗时 + 调用成本
     benchmarks/results/ablation_summary.md      markdown 汇总表
-    benchmarks/results/headlines.md             3 版简历金句（保守/标准/激进）
 """
 
 from __future__ import annotations
@@ -241,71 +240,6 @@ def write_summary_md(summary: dict, records: list[dict], out_path: Path) -> None
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def write_headlines(summary: dict, out_path: Path) -> None:
-    """3 版简历金句（保守 / 标准 / 激进）。"""
-    if "baseline" not in summary or "full" not in summary:
-        out_path.write_text("# Headlines\n\nMissing baseline/full configs.\n", encoding="utf-8")
-        return
-
-    b = summary["baseline"]
-    f = summary["full"]
-    db_dim = summary.get("debate_2round", {}).get("dim_means", {})
-    b_dim = b["dim_means"]
-    f_dim = f["dim_means"]
-
-    faith_delta_pct = ((f_dim["faithfulness"] - b_dim["faithfulness"]) / b_dim["faithfulness"] * 100) if b_dim["faithfulness"] > 0 else 0
-    cov_delta_pct = ((f_dim["coverage"] - b_dim["coverage"]) / b_dim["coverage"] * 100) if b_dim["coverage"] > 0 else 0
-    weighted_delta_pct = ((f["weighted_mean"] - b["weighted_mean"]) / b["weighted_mean"] * 100) if b["weighted_mean"] > 0 else 0
-
-    debate_only_pct = 0
-    if db_dim:
-        debate_only_pct = ((db_dim["faithfulness"] - b_dim["faithfulness"]) / b_dim["faithfulness"] * 100) if b_dim["faithfulness"] > 0 else 0
-
-    n_topics = len({r for r in []})  # placeholder, 实际从 records 拿
-    n_topics_actual = summary["full"]["n_runs"] // 3 if summary["full"]["n_runs"] >= 3 else summary["full"]["n_runs"]
-
-    lines = ["# 简历金句草稿（3 版本）\n"]
-
-    lines.append("## 保守版（数字对齐 baseline → full 主对比）\n")
-    lines.append(
-        f"基于 {n_topics_actual} 个学术研究 topic 的 ablation 实验，红蓝对抗 + 多源检索使"
-        f"加权综合质量分从 {b['weighted_mean']:.2f} 提升至 {f['weighted_mean']:.2f}（+{weighted_delta_pct:.1f}%）。"
-    )
-    lines.append("")
-
-    lines.append("## 标准版（拆 Faithfulness 主指标）\n")
-    lines.append(
-        f"自研 Critic-Defender-Judge 红蓝对抗机制（事实 / 逻辑 / 引用三维质疑），在 {n_topics_actual} 个学术研究 topic 上"
-        f" Faithfulness 从 {b_dim['faithfulness']:.2f} 提升至 {f_dim['faithfulness']:.2f}（+{faith_delta_pct:.1f}%），"
-        f"Coverage 从 {b_dim['coverage']:.2f} 提升至 {f_dim['coverage']:.2f}（+{cov_delta_pct:.1f}%）。"
-    )
-    lines.append("")
-
-    lines.append("## 激进版（拆「对抗仅自身贡献」）\n")
-    if db_dim:
-        lines.append(
-            f"5 组 ablation 验证：仅引入红蓝对抗（不加多源）使 Faithfulness 提升 {debate_only_pct:.1f}%；"
-            f"叠加多源检索后 full 配置达 Faithfulness {f_dim['faithfulness']:.2f} / Coverage {f_dim['coverage']:.2f} / "
-            f"Citation Accuracy {f_dim['citation_accuracy']:.2f} / Structure {f_dim['structure_coherence']:.2f}，"
-            f"加权综合 {f['weighted_mean']:.2f} vs baseline {b['weighted_mean']:.2f}。"
-        )
-    else:
-        lines.append("（缺 debate_2round 数据，无法生成激进版）")
-    lines.append("")
-
-    lines.append("## 4 维分项对比表\n")
-    lines.append("| Dimension | baseline | full | Δ | Δ% |")
-    lines.append("|---|---|---|---|---|")
-    for d, label in zip(DIMENSIONS, DIM_LABELS):
-        bv = b_dim[d]
-        fv = f_dim[d]
-        delta = fv - bv
-        pct = (delta / bv * 100) if bv > 0 else 0
-        lines.append(f"| {label} | {bv:.3f} | {fv:.3f} | {delta:+.3f} | {pct:+.1f}% |")
-
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=str, default=None, help="ablation_*.json 路径，默认自动找最新")
@@ -334,10 +268,6 @@ def main() -> None:
     summary_md = ROOT / "benchmarks" / "results" / "ablation_summary.md"
     write_summary_md(summary, records, summary_md)
     print(f"[analyze] summary md → {summary_md}")
-
-    headlines_md = ROOT / "benchmarks" / "results" / "headlines.md"
-    write_headlines(summary, headlines_md)
-    print(f"[analyze] headlines md → {headlines_md}")
 
     print("\n[analyze] 完成")
 
