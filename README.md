@@ -1,8 +1,8 @@
 # Academic DeepResearch — Multi-Agent 学术深度研究系统
 
-> **TL;DR (EN)** — A multi-agent academic research assistant (Researcher → Critic ↔ Defender debate → Judge) over ArXiv + Semantic Scholar. The headline is a **negative result**: in a 150-run paired ablation (5 configs × 10 topics × 3 seeds, 149 valid), rewrite-based debate **significantly hurts** faithfulness (−0.18 to −0.20) and citation accuracy (−0.19 to −0.36, bootstrap 95% CI), with a dose effect (2 rounds worse than 1), replicated on a second model family (DeepSeek, 90 runs). Root cause: rewriting without new information. All numbers reproduce from raw JSON via `scripts/paired_test.py`.
+> **TL;DR (EN)** — A multi-agent academic research assistant (Researcher → Critic ↔ Defender debate → Judge) over ArXiv + Semantic Scholar. The headline is a **negative result**: in a 150-run paired ablation (5 configs × 10 topics × 3 seeds, 149 valid), rewrite-based debate **significantly hurts** faithfulness (−0.18 to −0.20) and citation accuracy (−0.19 to −0.36, bootstrap 95% CI), replicated on a second model family (DeepSeek, 90 runs). The extra harm of 2 rounds over 1 is significant in the DeepSeek replication but not robust on the GLM main data under a topic-clustered bootstrap. Root cause: rewriting without new information. All numbers reproduce from raw JSON via `scripts/paired_test.py`.
 
-**核心结论（负结果）**：150 次配对 ablation 显示，在中等能力模型上 LLM 重写型红蓝辩论**不产生质量增益，并显著损伤忠实度与引用准确率**（Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，95% CI 显著，2 轮比 1 轮更差），换 DeepSeek 全栈独立复现方向一致。修正方向是给 Defender 真实检索预算（信息增量），而不是加辩论轮数。详见下文 [Ablation 结果与结论](#ablation-结果与结论负结果研究)。
+**核心结论（负结果）**：150 次配对 ablation 显示，在中等能力模型上 LLM 重写型红蓝辩论**不产生质量增益，并显著损伤忠实度与引用准确率**（Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，95% CI 显著；按 topic 聚类重抽样后核心结论仍显著），换 DeepSeek 全栈独立复现方向一致。"2 轮比 1 轮更差"只在 DeepSeek 复现中显著，在 GLM 主数据上按 topic 聚类 bootstrap 不稳健。修正方向是给 Defender 真实检索预算（信息增量），而不是加辩论轮数。详见下文 [Ablation 结果与结论](#ablation-结果与结论负结果研究)。
 
 ![各配置加权得分](benchmarks/figures/config_bar.png)
 
@@ -216,7 +216,7 @@ python -m scripts.analyze_ablation    # 出 4 张图 + summary.md
 
 ### 配对显著性检验（per topic+seed 配对，bootstrap 95% CI）
 
-- **debate 配置 vs baseline**：Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，**CI 全部显著**，且 2 轮比 1 轮更差（剂量效应）→ [paired_significance.md](benchmarks/results/paired_significance.md)
+- **debate 配置 vs baseline**：Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，**CI 全部显著**，且 2 轮比 1 轮更差（剂量效应；2026-10 按 topic 聚类 bootstrap 复核：核心负结果仍显著，剂量效应在 GLM 主数据上不稳健、只在 DeepSeek 复现中显著）→ [paired_significance.md](benchmarks/results/paired_significance.md)
 - **multisource vs baseline**：四维无一显著增益（Coverage −0.023 n.s.）
 - **跨家族独立复现**：DeepSeek 全栈（policy+judge 整栈换家族）90 次同协议实验，debate 回归的方向、显著性、剂量效应全部一致（2 轮：Faithfulness −0.303、Citation −0.303，CI 显著）→ [paired_significance_deepseek.md](benchmarks/results/paired_significance_deepseek.md)——排除"单一 judge 家族偏好短保守输出"的替代解释
 
