@@ -1,8 +1,8 @@
 # Academic DeepResearch — Multi-Agent 学术深度研究系统
 
-> **TL;DR (EN)** — A multi-agent academic research assistant (Researcher → Critic ↔ Defender debate → Judge) over ArXiv + Semantic Scholar. The headline is a **negative result**: in a 150-run paired ablation (5 configs × 10 topics × 3 seeds, 149 valid), rewrite-based debate **significantly hurts** faithfulness (−0.18 to −0.20) and citation accuracy (−0.19 to −0.36, bootstrap 95% CI), replicated on a second model family (DeepSeek, 90 runs). The extra harm of 2 rounds over 1 is significant in the DeepSeek replication but not robust on the GLM main data under a topic-clustered bootstrap. Root cause: rewriting without new information. All numbers reproduce from raw JSON via `scripts/paired_test.py`.
+> **TL;DR (EN)** — A multi-agent academic research assistant (Researcher → Critic ↔ Defender debate → Judge) over ArXiv + Semantic Scholar. The headline is a **negative result**: in a 150-run paired ablation (5 configs × 10 topics × 3 seeds, 149 valid), rewrite-based debate without extra retrieval budget (`search_per_critique=0`) **significantly hurts** faithfulness (−0.18 to −0.20) and citation accuracy (−0.19 to −0.36, bootstrap 95% CI), replicated on a second model family (DeepSeek, 90 runs). The extra harm of 2 rounds over 1 is significant in the DeepSeek replication but not robust on the GLM main data under a topic-clustered bootstrap. Root cause: rewriting without new information. All numbers reproduce from raw JSON via `scripts/paired_test.py`.
 
-**核心结论（负结果）**：150 次配对 ablation 显示，在中等能力模型上 LLM 重写型红蓝辩论**不产生质量增益，并显著损伤忠实度与引用准确率**（Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，95% CI 显著；按 topic 聚类重抽样后核心结论仍显著），换 DeepSeek 全栈独立复现方向一致。"2 轮比 1 轮更差"只在 DeepSeek 复现中显著，在 GLM 主数据上按 topic 聚类 bootstrap 不稳健。修正方向是给 Defender 真实检索预算（信息增量），而不是加辩论轮数。详见下文 [Ablation 结果与结论](#ablation-结果与结论负结果研究)。
+**核心结论（负结果）**：150 次配对 ablation 显示，在中等能力模型上，无新增检索预算（`search_per_critique=0`）的 LLM 重写型红蓝辩论**不产生质量增益，并显著损伤忠实度与引用准确率**（Faithfulness −0.18~−0.20、Citation Accuracy −0.19~−0.36，95% CI 显著；按 topic 聚类重抽样后核心结论仍显著），换 DeepSeek 全栈独立复现方向一致。"2 轮比 1 轮更差"只在 DeepSeek 复现中显著，在 GLM 主数据上按 topic 聚类 bootstrap 不稳健。修正方向是给 Defender 真实检索预算（信息增量），而不是加辩论轮数。详见下文 [Ablation 结果与结论](#ablation-结果与结论负结果研究)。
 
 ![各配置加权得分](benchmarks/figures/config_bar.png)
 
@@ -42,8 +42,8 @@ Judge Agent     ← 终审：接受 / 推翻 / 要求补充
 ├──────────┬──────────┬──────────────┬──────────────┬────────────┤
 │ Stage 1  │ Stage 2  │   Stage 3    │   Stage 4    │  Stage 5   │
 │ 初稿生成  │ 并行调研  │  红蓝对抗    │  多维评估    │  终稿生成  │
-│          │          │  Critic ↔    │  RAGAs       │            │
-│Researcher│Multi-    │  Defender    │  + GEval     │  Final     │
+│          │          │  Critic ↔    │  4-Dim Eval  │            │
+│Researcher│Multi-    │  Defender    │  RAGAs-lite  │  Final     │
 │  Agent   │Researcher│  Judge       │              │  Report    │
 │  + ArXiv │ +Semantic│  (≤2 轮)     │              │            │
 └──────────┴──────────┴──────────────┴──────────────┴────────────┘
@@ -71,7 +71,7 @@ Judge Agent     ← 终审：接受 / 推翻 / 要求补充
 | 维度 | LangChain open_deep_research | Academic DeepResearch（本项目）|
 |------|------------------------------|-------------------------------|
 | 领域 | 通用 Web 检索 | 学术专版（ArXiv + Semantic Scholar）|
-| 工具协议 | 自定义 Tool | **MCP-First**（标准化工具接口）|
+| 检索接口 | 通用 Web 检索 | **双源学术检索接口**（ArXiv + Semantic Scholar 并行去重与降级）|
 | 质量保障 | 无内建 | **红蓝对抗 Critic-Defender**（自研）|
 | 引用处理 | 无 | 引用图谱构建 + 完整性审查 |
 | 评估框架 | 无 | 自研 RAGAs-lite 三指标（Faithfulness/Relevance/Precision） |
@@ -139,7 +139,7 @@ Demo 输出真实样本：[outputs/](outputs/) （已加入 .gitignore，本地�
 
 ### ☑ Stage 1 — 单 Researcher + ArXiv 初稿
 - ✅ 单 Researcher Agent 接收研究问题
-- ✅ ArXiv 检索（直接调 arxiv.org/api，Stage 2 升级到 MCP）
+- ✅ ArXiv 检索（直接调 arxiv.org/api HTTP 接口）
 - ✅ 结构化初稿输出（背景 / 方法 / 发现 / 引用）
 - ✅ 强制 arxiv_id 引用 + 防伪造 prompt
 - ✅ Demo 跑通：5 篇真实引用，三段输出
@@ -185,7 +185,7 @@ Demo 输出真实样本：[outputs/](outputs/) （已加入 .gitignore，本地�
 | debate_2round | ArXiv + 2 轮辩论 |
 | full | Multisource + 2 轮辩论 |
 
-**测试 topic**（5 用户熟悉领域 + 5 跨领域）：Multi-agent debate / RAG / vLLM / Reflexion / LoRA / Diffusion / VLM / RLHF / MoE / Long-context
+**测试 topic**（5 核心 LLM 领域 + 5 跨领域）：Multi-agent debate / RAG / vLLM / Reflexion / LoRA / Diffusion / VLM / RLHF / MoE / Long-context
 
 跑法：
 ```bash

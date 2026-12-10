@@ -1,37 +1,37 @@
 # Ablation 测试 topic 配置（10 个）
 #
-# 5 个用户熟悉领域 + 5 个跨领域，覆盖 LLM Agent / RAG / 推理优化 + Diffusion / VLM / RL / MoE / 长上下文
+# 5 个核心 LLM 领域 + 5 个跨领域扩展，覆盖 LLM Agent / RAG / 推理优化 + Diffusion / VLM / RL / MoE / 长上下文
 #
 # 设计目标：
-# 1. 测试项目 2 在用户熟悉领域的深度（命中可写简历金句）
-# 2. 测试项目 2 跨领域泛化能力（避免简历"领域窄"质疑）
-# 3. 每个 topic 复杂度均匀（不是简单事实题）
+# 1. 评估系统在核心 LLM Agent / RAG / 推理主题上的综述深度
+# 2. 评估系统在跨领域主题上的泛化表现
+# 3. 每个 topic 复杂度均匀（非简单单点事实题）
 
 topics:
   - id: T01
     domain: llm_agent_user_familiar
     query: "Multi-agent debate systems for reducing LLM hallucination and improving factual accuracy"
-    note: "项目 2 自身的 demo query，用户最熟"
+    note: "多智能体辩论与事实性评估基准查询"
 
   - id: T02
     domain: rag_user_familiar
     query: "Retrieval-Augmented Generation: hybrid search, reranking, and CRAG self-correction techniques"
-    note: "项目 1 技术栈，八股已覆盖"
+    note: "混合检索、重排与自纠错 RAG 综述"
 
   - id: T03
     domain: inference_user_familiar
     query: "vLLM and PagedAttention for efficient LLM serving with continuous batching"
-    note: "刚跑完的 benchmark 主题"
+    note: "LLM 推理服务与 KV Cache 调度综述"
 
   - id: T04
     domain: agent_self_improvement_user_familiar
     query: "Agent self-improvement and reflection: Reflexion, SELF-RAG, and Self-Refine"
-    note: "项目 1 Reflexion 部分"
+    note: "Agent 自反思与迭代修正方法综述"
 
   - id: T05
     domain: peft_user_familiar
     query: "Parameter-efficient fine-tuning of LLMs: LoRA, QLoRA, and adapter methods"
-    note: "八股深度覆盖部分"
+    note: "参数高效微调（LoRA / QLoRA）综述"
 
   # 跨领域（5 个，测泛化）
   - id: T06

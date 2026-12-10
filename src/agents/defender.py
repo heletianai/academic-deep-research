@@ -7,12 +7,37 @@ Stage 2 红蓝对抗第二环。会调用 ArXiv 检索补充证据。
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from openai import OpenAI
 
 from src.llm_utils import chat_with_retry
 from src.prompts.defender import DEFENDER_SYSTEM_PROMPT, DEFENDER_USER_TEMPLATE
+
+
+_META_DRIFT_RE = re.compile(
+    r"^(?:(?:todo|note|revision\s*notes?|should\s+revise|suggest\s+revising|we\s+should\s+revise)\b"
+    r"|(?:修改建议|建议修改|建议将|待补充))",
+    re.IGNORECASE,
+)
+
+
+def is_valid_section_revision(original_text: str, candidate_text: str) -> bool:
+    """
+    校验 Defender 生成的章节修订稿是否退化为元指令笔记、原始 JSON/代码围栏泄漏或严重截断。
+    """
+    cand = (candidate_text or "").strip()
+    if not cand:
+        return False
+    if cand.startswith("```") or (cand.startswith("{") and cand.endswith("}")):
+        return False
+    if _META_DRIFT_RE.match(cand):
+        return False
+    orig = (original_text or "").strip()
+    if len(orig) >= 120 and len(cand) < int(len(orig) * 0.25):
+        return False
+    return True
 
 
 class DefenderAgent:
@@ -155,19 +180,30 @@ class DefenderAgent:
 
     @staticmethod
     def apply_revisions(
-        original_draft: dict[str, Any], defender_response: dict[str, Any]
+        original_draft: dict[str, Any],
+        defender_response: dict[str, Any],
+        *,
+        guard_drift: bool = True,
     ) -> dict[str, Any]:
         """
         把 Defender 的 revised_sections 应用到原始 draft，生成下一轮的 draft。
 
-        简单策略：哪个 section 有 revision 就替换；没有则保留。
+        默认启用防漂移出口校验：若候选修订退化为修改建议/JSON/严重截断，则保留原章节并记录。
         """
         revised = dict(original_draft)
+        if "citations" in original_draft:
+            revised["citations"] = list(original_draft.get("citations", []))
         revisions = defender_response.get("revised_sections", {}) or {}
         for sec in ("background", "methods", "findings"):
-            new_text = revisions.get(sec, "").strip()
-            if new_text:
-                revised[sec] = new_text
+            new_text = str(revisions.get(sec, "") or "").strip()
+            if not new_text:
+                continue
+            if guard_drift and not is_valid_section_revision(
+                str(original_draft.get(sec, "") or ""), new_text
+            ):
+                revised.setdefault("_rejected_revisions", []).append(sec)
+                continue
+            revised[sec] = new_text
 
         # 加入新引用（去重）
         existing_ids = {c.get("arxiv_id") for c in revised.get("citations", [])}
